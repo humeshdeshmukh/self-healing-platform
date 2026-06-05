@@ -1,0 +1,41 @@
+---
+- name: Remediation - Auto Scale Deployment
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    deployment_name: "faulty-app"
+    namespace: "default"
+    replicas: 3
+
+  tasks:
+    - name: Get current replica count
+      ansible.builtin.shell: "kubectl get deployment {{ deployment_name }} -n {{ namespace }} -o jsonpath='{.spec.replicas}'"
+      register: current_replicas
+      changed_when: false
+      ignore_errors: true
+
+    - name: Print scaling initiation message
+      ansible.builtin.debug:
+        msg: "Scaling deployment '{{ deployment_name }}' in namespace '{{ namespace }}' from {{ current_replicas.stdout | default('unknown') }} to {{ replicas }} replicas."
+
+    - name: Execute scale command
+      ansible.builtin.shell: "kubectl scale deployment {{ deployment_name }} --replicas={{ replicas }} -n {{ namespace }}"
+      register: scale_result
+      changed_when: true
+
+    - name: Wait for scaling rollout to complete
+      ansible.builtin.shell: "kubectl rollout status deployment/{{ deployment_name }} -n {{ namespace }} --timeout=60s"
+      register: rollout_status
+      changed_when: false
+
+    - name: Print post-scaling verification details
+      ansible.builtin.shell: "kubectl get pods -n {{ namespace }} -l app={{ deployment_name }}"
+      register: pods_after_scale
+      changed_when: false
+
+    - name: Show pods status
+      ansible.builtin.debug:
+        var: pods_after_scale.stdout_lines
+...

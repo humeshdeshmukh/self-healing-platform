@@ -1,0 +1,86 @@
+---
+- name: Remediation - Recover CrashLooping Pod
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    pod_name: ""
+    namespace: "default"
+    clear_fault_api: false
+
+  tasks:
+    - name: Print recovery initialization message
+      ansible.builtin.debug:
+        msg: "Initializing self-healing recovery for pod '{{ pod_name }}' in namespace '{{ namespace }}'"
+
+    - name: Clear fault via API first (if requested or applicable)
+      ansible.builtin.uri:
+        url: "http://faulty-app-service.default.svc.cluster.local/clear-fault"
+        method: GET
+        status_code: 200
+      register: api_result
+      ignore_errors: true
+      when: clear_fault_api | default(false) | bool
+
+    - name: Display API fault-clear result
+      ansible.builtin.debug:
+        var: api_result.json
+      when: api_result is succeeded and clear_fault_api | default(false) | bool
+
+    - name: Deploy temporary recovery pod to clear corrupt lockfile on HostPath
+      ansible.builtin.shell: |
+        kubectl apply -f - <<EOF
+        apiVersion: v1
+        kind: Pod
+        metadata:
+          name: recovery-pod-cleaner
+          namespace: default
+        spec:
+          containers:
+          - name: cleaner
+            image: alpine
+            command: ["rm", "-f", "/state/corrupt-state.lock"]
+            volumeMounts:
+            - name: shared-state
+              mountPath: /state
+          volumes:
+          - name: shared-state
+            hostPath:
+              path: /tmp/faulty-app-state
+          restartPolicy: Never
+        EOF
+      register: deploy_cleaner
+      changed_when: true
+
+    - name: Wait for cleaner pod to complete execution
+      ansible.builtin.shell: "kubectl wait --for=condition=Ready=False --timeout=15s pod/recovery-pod-cleaner -n default"
+      register: wait_cleaner
+      ignore_errors: true
+      changed_when: false
+
+    - name: Delete cleaner pod
+      ansible.builtin.shell: "kubectl delete pod recovery-pod-cleaner -n default --ignore-not-found=true"
+      changed_when: true
+
+    - name: Force delete the crashing pod to trigger immediate replica recreation
+      ansible.builtin.shell: "kubectl delete pod {{ pod_name }} -n {{ namespace }} --force --grace-period=0"
+      register: delete_pod
+      changed_when: true
+      when: pod_name is defined and pod_name != ""
+
+    - name: Fallback - Rollout restart deployment if pod_name was empty
+      ansible.builtin.shell: "kubectl rollout restart deployment/faulty-app -n {{ namespace }}"
+      register: rollout_restart
+      changed_when: true
+      when: pod_name is not defined or pod_name == ""
+
+    - name: Wait for faulty-app deployment to recover and be fully available
+      ansible.builtin.shell: "kubectl rollout status deployment/faulty-app -n {{ namespace }} --timeout=60s"
+      register: rollout_status
+      changed_when: false
+
+    - name: Verify application recovery
+      ansible.builtin.debug:
+        msg: "Self-healing completed. Deployment faulty-app is healthy and running!"
+...

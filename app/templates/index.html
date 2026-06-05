@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aegis | Self-Healing Infrastructure Platform</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="glass-bg-glow"></div>
+    <div class="container">
+        <!-- HEADER -->
+        <header>
+            <div class="brand">
+                <i class="fa-solid fa-shield-halved logo-icon"></i>
+                <div class="brand-text">
+                    <h1>AEGIS</h1>
+                    <p>Self-Healing Infrastructure Engine</p>
+                </div>
+            </div>
+            <div class="system-summary">
+                <div class="summary-item">
+                    <span class="label">Cluster State:</span>
+                    <span class="value success"><i class="fa-solid fa-circle-check"></i> Connected</span>
+                </div>
+                <div class="summary-item">
+                    <span class="label">Namespace:</span>
+                    <span class="value highlight">default / observability</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- APP METRICS GRID -->
+        <section class="grid-metrics">
+            <div class="card metric-card">
+                <div class="card-header">
+                    <h3>Target Replicas</h3>
+                    <i class="fa-solid fa-cubes icon-accent"></i>
+                </div>
+                <div class="metric-val" id="val-replicas">0 / 0</div>
+                <div class="metric-sub text-muted">Running / Total Desired</div>
+            </div>
+            
+            <div class="card metric-card">
+                <div class="card-header">
+                    <h3>Simulated CPU Load</h3>
+                    <i class="fa-solid fa-microchip icon-accent"></i>
+                </div>
+                <div class="metric-val" id="val-cpu">Normal</div>
+                <div class="metric-sub text-muted">Target App Utilization</div>
+            </div>
+
+            <div class="card metric-card">
+                <div class="card-header">
+                    <h3>Simulated Disk Usage</h3>
+                    <i class="fa-solid fa-hard-drive icon-accent"></i>
+                </div>
+                <div class="metric-val" id="val-disk">Normal</div>
+                <div class="metric-sub text-muted">App Storage Utilization</div>
+            </div>
+
+            <div class="card metric-card">
+                <div class="card-header">
+                    <h3>HTTP 5xx Rate</h3>
+                    <i class="fa-solid fa-bug icon-accent"></i>
+                </div>
+                <div class="metric-val" id="val-errors">Disabled</div>
+                <div class="metric-sub text-muted">Web Gateway Response Status</div>
+            </div>
+        </section>
+
+        <!-- MAIN INTERACTIVE SECTION -->
+        <div class="main-grid">
+            <!-- LEFT COLUMN: PODS & ACTIONS -->
+            <div class="grid-col-left">
+                <!-- PODS LIST CARD -->
+                <div class="card table-card">
+                    <div class="card-title-bar">
+                        <h2><i class="fa-solid fa-server"></i> Kubernetes Pods (Namespace: default)</h2>
+                        <span class="badge" id="pod-count">0 Pods</span>
+                    </div>
+                    <div class="table-container">
+                        <table id="pods-table">
+                            <thead>
+                                <tr>
+                                    <th>Pod Name</th>
+                                    <th>Status</th>
+                                    <th>Restarts</th>
+                                    <th>Pod IP</th>
+                                    <th>Node Name</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted">Loading cluster pods...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- FAULT INJECTION & HEAL ENGINE PANEL -->
+                <div class="grid-actions">
+                    <!-- FAULT INJECTION CARD -->
+                    <div class="card action-card">
+                        <h2><i class="fa-solid fa-radiation text-danger"></i> Fault Injection</h2>
+                        <p class="section-desc">Deliberately trigger issues to test self-healing automation.</p>
+                        
+                        <div class="btn-grid">
+                            <button class="btn btn-danger" onclick="injectFault('crash')">
+                                <i class="fa-solid fa-skull-crossbones"></i> Inject CrashLoop
+                            </button>
+                            <button class="btn btn-warning" onclick="injectFault('cpu')">
+                                <i class="fa-solid fa-fire"></i> Spike CPU Load
+                            </button>
+                            <button class="btn btn-warning" onclick="injectFault('disk')">
+                                <i class="fa-solid fa-fill-drip"></i> Exhaust Disk Space
+                            </button>
+                            <button class="btn btn-danger" onclick="injectFault('error')">
+                                <i class="fa-solid fa-triangle-exclamation"></i> Enable 5xx Errors
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- MANUAL HEAL CARD -->
+                    <div class="card action-card">
+                        <h2><i class="fa-solid fa-kit-medical text-success"></i> Manual Operations</h2>
+                        <p class="section-desc">Bypass Alertmanager rules and run healing playbooks directly.</p>
+                        
+                        <div class="btn-grid">
+                            <button class="btn btn-success" onclick="manualHeal('restart')">
+                                <i class="fa-solid fa-arrows-rotate"></i> Run Restart Playbook
+                            </button>
+                            <button class="btn btn-success" onclick="manualHeal('scale')">
+                                <i class="fa-solid fa-expand"></i> Run Scale Up Playbook
+                            </button>
+                            <button class="btn btn-success" onclick="manualHeal('clean')">
+                                <i class="fa-solid fa-broom"></i> Run Disk Clean Playbook
+                            </button>
+                            <button class="btn btn-info" onclick="manualHeal('clear_faults')">
+                                <i class="fa-solid fa-sparkles"></i> Direct API Fault Reset
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: ALERTS & REMEDIATION LOGS -->
+            <div class="grid-col-right">
+                <!-- ALERTS CARD -->
+                <div class="card list-card">
+                    <div class="card-title-bar">
+                        <h2><i class="fa-solid fa-bell text-warning"></i> Prometheus Alerts</h2>
+                        <span class="pulse-indicator red"></span>
+                    </div>
+                    <div class="list-container" id="alerts-list">
+                        <div class="empty-list-msg">No alerts received yet. Awaiting Prometheus scrape...</div>
+                    </div>
+                </div>
+
+                <!-- HEALING JOBS CARD -->
+                <div class="card list-card">
+                    <div class="card-title-bar">
+                        <h2><i class="fa-solid fa-wand-magic-sparkles text-success"></i> Healing Automations</h2>
+                    </div>
+                    <div class="list-container" id="jobs-list">
+                        <div class="empty-list-msg">No self-healing operations triggered.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PLAYBOOK OUTPUT OVERLAY/PANEL -->
+        <section class="card console-card" id="console-section">
+            <div class="card-title-bar">
+                <h2><i class="fa-solid fa-terminal"></i> Remediation Logs: <span id="current-job-playbook">Select a job to view output</span></h2>
+                <div class="console-actions">
+                    <span id="current-job-status" class="status-badge">N/A</span>
+                    <button class="btn btn-sm btn-close" onclick="closeConsole()"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+            </div>
+            <div class="console-output" id="console-output">Select a running or completed healing automation from the list to stream its Ansible playbook execution log.</div>
+        </section>
+    </div>
+
+    <!-- Script -->
+    <script src="/static/script.js"></script>
+</body>
+</html>

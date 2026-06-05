@@ -1,0 +1,55 @@
+---
+- name: Remediation - Clean Container Disk Space
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    pod_name: ""
+    namespace: "default"
+
+  tasks:
+    - name: Print disk remediation initiation message
+      ansible.builtin.debug:
+        msg: "Initializing disk space remediation for pod '{{ pod_name }}' in namespace '{{ namespace }}'"
+
+    - name: Clean up large-dummy-file inside specific pod
+      ansible.builtin.shell: "kubectl exec {{ pod_name }} -n {{ namespace }} -- rm -f /tmp/state/large-dummy-file.tmp"
+      register: clean_specific_pod
+      changed_when: true
+      when: pod_name is defined and pod_name != ""
+
+    - name: Clean up large-dummy-file in ALL faulty-app pods (fallback)
+      ansible.builtin.shell: |
+        PODS=$(kubectl get pods -n {{ namespace }} -l app=faulty-app -o jsonpath='{.items[*].metadata.name}')
+        for pod in $PODS; do
+          echo "Purging log file in pod $pod..."
+          kubectl exec $pod -n {{ namespace }} -- rm -f /tmp/state/large-dummy-file.tmp
+        done
+      register: clean_all_pods
+      changed_when: true
+      when: pod_name is not defined or pod_name == ""
+
+    - name: Display specific pod cleanup output
+      ansible.builtin.debug:
+        var: clean_specific_pod.stdout_lines
+      when: clean_specific_pod.stdout is defined
+
+    - name: Display fallback cleanup output
+      ansible.builtin.debug:
+        var: clean_all_pods.stdout_lines
+      when: clean_all_pods.stdout is defined
+
+    - name: Query target application status to verify file deletion
+      ansible.builtin.uri:
+        url: "http://faulty-app-service.default.svc.cluster.local/status"
+        method: GET
+        status_code: 200
+      register: verify_status
+      ignore_errors: true
+
+    - name: Display status verification
+      ansible.builtin.debug:
+        var: verify_status.json
+      when: verify_status is succeeded
+...

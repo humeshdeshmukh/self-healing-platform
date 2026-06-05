@@ -1,0 +1,58 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: self-healing-rules
+  namespace: observability
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: self-healing-alerts
+      rules:
+        # CrashLoop Alert
+        # Triggers if the pod is down (up == 0) or kube-state-metrics reports CrashLoopBackOff
+        - alert: PodCrashLooping
+          expr: (kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff", container="faulty-app"} == 1) or (up{job="faulty-app-monitor"} == 0)
+          for: 5s
+          labels:
+            severity: critical
+            namespace: default
+          annotations:
+            summary: "Pod faulty-app is crashlooping or unreachable"
+            description: "The container faulty-app is failing liveness checks or is in CrashLoopBackOff."
+
+        # High CPU Alert
+        # Triggers if the custom metric app_cpu_usage_percent > 80
+        - alert: DeploymentHighCPU
+          expr: app_cpu_usage_percent > 80
+          for: 5s
+          labels:
+            severity: warning
+            namespace: default
+          annotations:
+            summary: "High CPU usage detected on faulty-app deployment"
+            description: "Deployment faulty-app is experiencing CPU saturation (value: {{ $value }}%)."
+
+        # Disk Space Critical Alert
+        # Triggers if custom metric app_disk_usage_bytes > 40MB (approx 41,943,040 bytes)
+        - alert: DiskSpaceCritical
+          expr: app_disk_usage_bytes > 40000000
+          for: 5s
+          labels:
+            severity: critical
+            namespace: default
+          annotations:
+            summary: "Disk space utilization critical on faulty-app pod"
+            description: "Container state folder has exceeded the 40MB threshold (current: {{ $value }} bytes)."
+
+        # High Error Rate Alert
+        # Triggers if the app_error_injection_active is set to 1
+        - alert: ServiceHighErrorRate
+          expr: app_error_injection_active == 1
+          for: 5s
+          labels:
+            severity: critical
+            namespace: default
+          annotations:
+            summary: "High HTTP 5xx error rate detected in faulty-app"
+            description: "Application is actively returning HTTP 500 error responses to clients."

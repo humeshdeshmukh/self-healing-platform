@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: self-healing-controller
+  namespace: observability
+  labels:
+    app: self-healing-controller
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: self-healing-controller
+  template:
+    metadata:
+      labels:
+        app: self-healing-controller
+    spec:
+      serviceAccountName: self-healing-sa
+      containers:
+        - name: controller
+          image: self-healing-controller:latest
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 5000
+          resources:
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+          securityContext:
+            runAsUser: 0  # Run as root to ensure it can execute kubectl commands without permissions issue inside the container
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: self-healing-controller
+  namespace: observability
+  labels:
+    app: self-healing-controller
+spec:
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000
+      nodePort: 30500
+  selector:
+    app: self-healing-controller
+  type: NodePort

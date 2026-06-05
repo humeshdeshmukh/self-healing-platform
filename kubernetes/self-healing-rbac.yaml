@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: self-healing-sa
+  namespace: observability
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: self-healing-cluster-role
+rules:
+  # Pod permissions for logs, listing status, and running exec commands (for disk cleanup)
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "pods/exec"]
+    verbs: ["get", "list", "watch", "create", "delete", "update", "patch"]
+  # Deployment and replica set permissions for scaling and rollout restarts
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch", "update", "patch", "scale"]
+  # Service permissions to discover target app status
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: self-healing-cluster-role-binding
+subjects:
+  - kind: ServiceAccount
+    name: self-healing-sa
+    namespace: observability
+roleRef:
+  kind: ClusterRole
+  name: self-healing-cluster-role
+  apiGroup: rbac.authorization.k8s.io
